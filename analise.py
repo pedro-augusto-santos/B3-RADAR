@@ -210,15 +210,17 @@ def normalizar(df_precos, df_operacoes, df_ibov):
 
 def plotar_grafico(df_historico, df_ibov):
 
-    plt.plot(df_historico["Data"],df_historico["Carteira_normalizada"], label="CARTEIRA")
-    plt.plot(df_ibov["Data"],df_ibov["IBOV_normalizado"], label="IBOVESPA")
+    plt.figure(figsize=(12, 6))
+    plt.plot(df_historico["Data"], df_historico["Carteira_normalizada"], label="CARTEIRA")
+    plt.plot(df_ibov["Data"], df_ibov["IBOV_normalizado"], label="IBOVESPA")
 
-    plt.title("carteira vs IBOVESPA") 
+    plt.title("Carteira vs IBOVESPA")
     plt.legend()
-    plt.xticks(rotation=45, fontsize=7)
+    plt.gca().xaxis.set_major_locator(plt.MaxNLocator(10))
+    plt.xticks(rotation=45, fontsize=8)
     plt.tight_layout()
-    plt.savefig("carteira_vs_ibov.png") 
-    plt.close()         
+    plt.savefig("carteira_vs_ibov.png")
+    plt.close()
 
     print("Gráfico salvo: carteira_vs_ibov.png")
 
