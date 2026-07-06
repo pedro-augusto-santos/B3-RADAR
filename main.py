@@ -16,7 +16,7 @@ print()
 
 
 def carregar_dados():
-    arquivo = input("Nome do arquivo CSV (ex: vendas_acoes.csv): ").strip()
+    arquivo = input("Nome do arquivo CSV (ex: vendas_acoes_maior.csv): ").strip()
     print()
 
     df = None
