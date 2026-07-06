@@ -1,28 +1,57 @@
-# 📊 Trade Analyzer
+## 📊 B3 Radar
 
-Sistema de análise financeira em Python para análise de operações com ações a partir de arquivos CSV, com persistência de dados via SQLite.
+Sistema em Python que lê uma carteira com operações pessoais de ações via CSV, salva em um banco de dados SQLite, busca preços reais via API da yfinance, calcula a posição atual da carteira e compara o desempenho do usuário com o IBOVESPA e gera uma saída no terminal, com relatório exportável.
+
+## RESUMO 
+
+Sistema que lê operações de um investidor e compara seu desempenho com o IBOVESPA, servindo como um benchmark e gerando uma melhor visualização das operações feitas.
 
 ## 🚀 Objetivo
 
-Transformar dados brutos de operações financeiras em insights claros e úteis, permitindo que o usuário consulte métricas da sua carteira de forma interativa através de um menu no terminal.
+Cruzar operações pessoais de compra e venda com preços reais do mercado, gerando insights automáticos via terminal sobre desempenho da carteira.
+
+## Dentro Do Escopo/Fora Do Escopo
+
+Este projeto inclui:
+
+- CSV de operações
+- SQLite
+- Preço atual via yfinance
+- Preço médio
+- Posição aberta
+- Lucro/prejuízo
+- Benchmark com IBOV
+- Gráfico simples
+- Relatório exportável
+- README final
+
+Este projeto não inclui:
+
+- Interface web
+- Login
+- Integração automática com corretoras
+- Cálculo de imposto de renda
+- Estratégias complexas de day trade
+- Dividendos
+- O alpha calculado representa o retorno excedente da carteira em relação ao   IBOVESPA no mesmo período, não o alpha estimado pelo modelo CAPM.
 
 ## 📂 Estrutura do Projeto
-```
-Trade-Analyzer/
+
+```text
+B3-Radar/
 │
-├── main.py              # controla o fluxo do programa
-├── database.py          # funções relacionadas ao SQLite
-├── analise.py           # funções de cálculo com Pandas
-├── vendas_acoes.csv     # base de dados inicial
-├── mercado.db           # banco SQLite gerado/usado pelo projeto
-├── .gitignore           # Ignora arquivos
-├── README.md            # documentação do projeto
-└── LICENSE              # licença do projeto
+├── main.py                  # controla o fluxo do programa
+├── database.py              # funções relacionadas ao SQLite
+├── analise.py               # funções de cálculo com Pandas
+├── yfinance_api.py          # integração com a API do Yahoo Finance
+├── vendas_acoes_maior.csv   # exemplo de arquivo de operações pessoais
+├── mercado.db               # banco SQLite local gerado pelo projeto
+├── README.md                # documentação do projeto
+├── .gitignore               # arquivos ignorados pelo Git
+└── LICENSE                  # licença do projeto
 ```
 
-## 📥 Estrutura do CSV
-
-O arquivo CSV deve conter as seguintes colunas:
+## 📥 Estrutura do CSV de Operações
 
 | Coluna     | Tipo    | Exemplo         |
 | ---------- | ------- | --------------- |
@@ -34,86 +63,90 @@ O arquivo CSV deve conter as seguintes colunas:
 
 ## ⚙️ Funcionalidades
 
-### 📌 Leitura e Validação
-- Input do nome do arquivo pelo usuário
-- Tratamento de erros (arquivo não encontrado, vazio, inválido)
-- Validação das colunas obrigatórias antes do processamento
+### 📌 Inicialização Inteligente
+- Primeira execução: solicita CSV de operações e busca histórico de preços via API
+- Execuções seguintes: vai direto ao menu sem pedir nada
 
-### 📌 Banco de Dados (SQLite)
-- Criação automática do banco `mercado.db`
-- Persistência do histórico de operações entre sessões
-- Proteção contra duplicatas — o mesmo CSV não é inserido duas vezes
+### 📌 Banco de Dados (SQLite) — duas tabelas
+- `operacoes` — operações pessoais do usuário importadas via CSV
+- `precos_mercado` — histórico de preços reais da B3 via yfinance
+- Evita reinserção do CSV quando já existem operações no banco
+- Atualiza preços de mercado sem duplicar datas já salvas para cada ativo
 
-### 📌 Métricas Calculadas
-- Total investido e total resgatado da carteira
-- Lucro/prejuízo total
-- Lucro por ativo
-- Retorno percentual por ativo
-- Média de lucro/prejuízo
-- Ativo que mais lucrou e que mais perdeu
-- Total de ativos e operações na carteira
+
+### 📌 Integração com yfinance
+- Busca 6 meses de histórico de preços reais da B3
+- Atualização via menu sem duplicar registros existentes
 
 ### 📌 Menu Interativo
 
+O menu permanece ativo até o usuário escolher sair.
+
+```text
 [1] Visão geral da carteira
 [2] Lucro por ativo
 [3] Retorno percentual
-[4] Analisar ativos vs valor alvo
-[5] Mostrar tudo
+[4] Posições abertas
+[5] Volatilidade dos ativos
 [6] Consultar ativo específico
+[7] Atualizar preços via API
+[8] Recomendações automáticas
 [0] Sair
+```
 
-O menu permanece ativo até o usuário escolher sair.
+### 📌 Métricas e Análises
+- Preço atual e variação percentual por ativo
+- Volatilidade por ativo
+- Recomendações automáticas baseadas em variação histórica
+- Consulta de histórico por ativo específico
 
-### 📌 Insights por Ativo
-Comparação do preço atual com o valor alvo definido:
-- Acima do alvo → caro no momento
-- Abaixo do alvo → possível oportunidade
-
-## 🧠 Conceitos e Tecnologias Utilizados
+## 🧠 Tecnologias Utilizadas
 
 - **Python** — lógica, funções, tratamento de erros
-- **Pandas** — leitura de CSV, filtros booleanos, groupby, agregações
-- **SQLite3** — criação de banco, inserção e consulta de dados
-- **SQL** — CREATE TABLE, INSERT, SELECT, COUNT
-- Estruturas de repetição e decisão
-- Dicionários e f-strings formatadas
+- **Pandas** — processamento e cálculo de métricas
+- **SQLite3** — persistência de dados local
+- **yfinance** — preços reais da B3 via Yahoo Finance
+- **SQL** — CREATE TABLE, INSERT, SELECT, WHERE
 
 ## 💻 Como Executar
 
-1. Instale as dependências:
-Nesse caso : pip install pandas
+1. Instale as dependências: 
 
-2. Prepare seu CSV com as colunas obrigatórias
+- pip install pandas yfinance
 
-3. Execute o programa:
-python main.py
+2. Execute o programa:
 
+- python main.py
 
-4. Digite o nome do arquivo CSV quando solicitado
+3. Na primeira execução informe seu arquivo CSV de operações quando solicitado
 
+## 🔮 Próximos Passos
 
-## 🔮 Próximos passos 
-
-* [ ] Consulta de histórico por ativo específico via SQL
-* [ ] Separação do código em múltiplos arquivos
-* [ ] Integração com yfinance para dados reais da B3
-* [ ] Geração de relatório em .txt
-* [ ] Gráfico de evolução de preço com matplotlib
+- Cruzamento de operações pessoais com preço atual de mercado ← já feito
+- Cálculo de posição aberta por ativo ← já feito
+- Cálculo de preço médio por ativo ← já feito
+- Cálculo de lucro/prejuízo real por ativo ← já feito
+- Benchmark da carteira contra o IBOVESPA ← já feito
+- Gráfico de evolução com matplotlib ← já feito
+- Exportar relatório em .txt ← já feito
 
 ## 🚧 Status
 
-Projeto em desenvolvimento ativo — Fase 2 (SQLite) em andamento.
+- Projeto em desenvolvimento ativo.
 
-obs: Nesse momento estou implementando uma forma dos dados serem extraidos diretamente do SQLite 
-e entendendo o processo de ETL atual, Extract : lê o CSV, Transform: Pandas calcula as métricas, 
-Load: salva no banco
+- Stack atual: Python | Pandas | SQLite | yfinance
 
 ## 📌 Observações
 
-Este projeto faz parte do meu processo de aprendizado em **Python para análise de dados**.
-Ele será continuamente melhorado conforme avanço nos estudos.
+- Este projeto faz parte do meu processo de aprendizado em Python para análise de dados e engenharia de dados. Continuamente melhorado conforme avanço nos estudos.
+
+## Meu depoimento
+
+Escolhi esse nicho dado meu interesse no mercado financeiro e as necessidades da minha stack, que são os conhecimentos em Python com Pandas, SQL, entendimento de fluxo de dados e etc. Logo, com um único projeto eu resolvo ambas as situações: o meu interesse na área e minha necessidade de aprendizado.
+
+O propósito inicial foi e é evoluir ainda mais para solucionar problemas de economistas, talvez integrando visualização, previsões mais fortes entre outras funcionalidades futuras.
 
 ## 👨‍💻 Autor
 
-Pedro Augusto Silva Santos
+- Pedro Augusto Silva Santos
+

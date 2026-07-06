@@ -1,3 +1,20 @@
+# Banco de dados
+mercado.db
+
+# Relatórios gerados
+relatorio_*.txt
+
+# Gráfico gerado
+carteira_vs_ibov.png
+
+# Python
 __pycache__/
 *.pyc
-*.db
+*.pyo
+
+# Ambiente virtual
+venv/
+.env
+
+# VS Code
+.vscode/

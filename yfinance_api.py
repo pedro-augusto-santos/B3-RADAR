@@ -2,6 +2,7 @@ import yfinance as yf
 import pandas as pd
 import sqlite3
 from database import salvar_precos_mercado
+from datetime import datetime
 
 
 def buscar_historico(ativo, periodo="6mo"):
@@ -46,3 +47,18 @@ def atualizar_precos():
                 salvar_precos_mercado(df)
                 print(f"{ativo}: {len(df)} registros novos salvos.")
 
+def buscar_ibov(data_inicial, data_final):
+    ticker = "^BVSP"
+    ibov = yf.Ticker(ticker)
+    historico = ibov.history(start=data_inicial, end=data_final)
+
+    if historico.empty:
+        print(f"{ticker}: nao encontrado na API.")
+        return None
+
+    df_ibov = historico.reset_index()[["Date", "Close", "Volume"]]
+    df_ibov.columns = ["Data", "Preco", "Volume"]
+    df_ibov["Ativo"] = ticker
+    df_ibov["Data"] = df_ibov["Data"].dt.strftime("%Y-%m-%d")
+
+    return df_ibov
