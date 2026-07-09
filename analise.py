@@ -148,6 +148,17 @@ def calcular_alpha(retorno_total_carteira,retorno_benchmark):
 
     return alpha
 
+def calcular_retornos(carteira, df_ibov):
+    if carteira.empty:
+        print("Aviso: nenhuma posição aberta na carteira. Retornos zerados.")
+        return 0.0, 0.0, 0.0
+
+    retorno_total_carteira = calcular_retorno_carteira(carteira)
+    retorno_benchmark = calcular_retorno_benchmark(df_ibov)
+    alpha = calcular_alpha(retorno_total_carteira, retorno_benchmark)
+    return retorno_total_carteira, retorno_benchmark, alpha
+
+
 def normalizar(df_precos, df_operacoes, df_ibov):
 
     historico_carteira = []

@@ -2,7 +2,7 @@
 import pandas as pd
 from time import sleep
 from database import criar_banco, salvar_operacoes, operacoes_vazias, precos_vazios, buscar_operacoes, buscar_precos_mercado, consultar_ativo
-from analise import calcular_metricas_mercado, gerar_recomendacoes,calcular_carteira,calcular_retorno_carteira,calcular_alpha,calcular_retorno_benchmark,normalizar,plotar_grafico, gerar_relatorio
+from analise import calcular_metricas_mercado, gerar_recomendacoes,calcular_carteira,calcular_retorno_carteira,calcular_alpha,calcular_retorno_benchmark,normalizar,plotar_grafico, gerar_relatorio, calcular_retornos
 from yfinance_api import atualizar_precos, buscar_ibov
 from datetime import datetime
 
@@ -63,10 +63,6 @@ def validar_colunas(df):
 
 
 def menu():
-    texto_menu = "MENU"
-    print("=" * 30)
-    print(f"{texto_menu.center(30)}")
-    print("=" * 30)
     print()
     print("[1] Visão geral da carteira")
     print("[2] Lucro por ativo")
@@ -89,12 +85,16 @@ def menu():
         if opcao in ["0", "1", "2", "3", "4", "5", "6", "7", "8","9","10","11","12"]:
             return opcao
         else:
-            print("Opção inválida. Digite um número entre 0 e 11.")
+            print("Opção inválida. Digite um número entre 0 e 12.")
 
 
 def gerar_insights(opcao, carteira, dfsql,metricas,alpha,retorno_total_carteira,retorno_benchmark,df_ibov,df_precos,df_operacoes):
 
     print("-" * 30)
+
+    if carteira.empty and opcao in ["1","2","3","4","9","12"]: 
+        print("Nenhuma posição aberta na carteira. Nada para exibir.")
+        return
 
     if opcao == "1":
         total_investido = carteira['Total_investido'].sum()
@@ -210,10 +210,12 @@ def main():
             dfsql = buscar_precos_mercado()
             df_precos = dfsql
 
+    df_operacoes = buscar_operacoes()   
+
     if precos_vazios():
         print("Buscando dados reais da B3...")
         sleep(1)
-        atualizar_precos()
+        atualizar_precos(df_operacoes["Ativo"].unique())
 
     df_operacoes = buscar_operacoes()
     data_inicial = df_operacoes["Data"].min()
@@ -223,10 +225,7 @@ def main():
     df_ibov = buscar_ibov(data_inicial, data_final)
     metricas = calcular_metricas_mercado(dfsql)
     carteira = calcular_carteira(df_operacoes, metricas["preco_atual"].to_dict())
-    retorno_total_carteira = calcular_retorno_carteira(carteira)
-    retorno_benchmark = calcular_retorno_benchmark(df_ibov)
-    alpha = calcular_alpha(retorno_total_carteira, retorno_benchmark)
-    
+    retorno_total_carteira, retorno_benchmark, alpha = calcular_retornos(carteira, df_ibov)
 
     while True:
         opcao = menu()
@@ -245,11 +244,12 @@ def main():
                 print(resultado)
 
         elif opcao == "7":
+
             print("Buscando preços atualizados...")
 
-            atualizar_precos()
-            
             df_operacoes = buscar_operacoes()
+            atualizar_precos(df_operacoes["Ativo"].unique())
+    
             data_inicial = df_operacoes["Data"].min()
             data_final = datetime.now().strftime("%Y-%m-%d")
             df_ibov = buscar_ibov(data_inicial, data_final) 
@@ -260,10 +260,8 @@ def main():
             carteira = calcular_carteira(df_operacoes, metricas["preco_atual"].to_dict())
             
 
-            retorno_total_carteira = calcular_retorno_carteira(carteira)
-            retorno_benchmark = calcular_retorno_benchmark(df_ibov)
-            alpha = calcular_alpha(retorno_total_carteira, retorno_benchmark)
-            
+            retorno_total_carteira, retorno_benchmark, alpha = calcular_retornos(carteira, df_ibov)
+
             print("Preços e benchmark atualizados com sucesso!")
 
         else:

@@ -32,9 +32,7 @@ def filtrar_novos_registros(df, ativo):
     return df[~df["Data"].isin(datas_existentes)]
 
 
-def atualizar_precos():
-    ativos = ["PETR4", "VALE3", "ITUB4", "BBDC4", "ABEV3"]
-
+def atualizar_precos(ativos):
     for ativo in ativos:
         print(f"Buscando {ativo}...")
         df = buscar_historico(ativo)
