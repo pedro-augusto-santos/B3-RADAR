@@ -1,18 +1,14 @@
-# main.py
 import pandas as pd
 from time import sleep
 from database import criar_banco, salvar_operacoes, operacoes_vazias, precos_vazios, buscar_operacoes, buscar_precos_mercado, consultar_ativo
-from analise import calcular_metricas_mercado, gerar_recomendacoes,calcular_carteira,calcular_retorno_carteira,calcular_alpha,calcular_retorno_benchmark,normalizar,plotar_grafico, gerar_relatorio, calcular_retornos
+from analise import calcular_metricas_mercado, gerar_recomendacoes,calcular_carteira,calcular_retorno_carteira,calcular_alpha,calcular_retorno_benchmark,normalizar,plotar_grafico, gerar_relatorio, calcular_retornos, calcular_resumo
 from yfinance_api import atualizar_precos, buscar_ibov
 from datetime import datetime
+import matplotlib.pyplot as plt
+
+
 
 texto = "B3 RADAR"
-
-print()
-print("=" * 50)
-print(f"{texto.center(50)}")
-print("=" * 50)
-print()
 
 
 def carregar_dados():
@@ -42,24 +38,31 @@ def carregar_dados():
 
 
 def validar_colunas(df):
+    """Devolve uma lista de erros. Lista vazia = CSV válido."""
     colunas_esperadas = {"Data", "Ativo", "Preco", "Tipo_Ordem", "Quantidade"}
     colunas_faltando = colunas_esperadas - set(df.columns)
 
     if colunas_faltando:
-        print(f"Erro: CSV inválido. Colunas faltando: {colunas_faltando}")
-        return False
-    
+        return [f"CSV inválido. Colunas faltando: {colunas_faltando}"]
+
     valores_encontrados = df["Tipo_Ordem"].unique() #Unique devolve um array com cada valor encontrado sem repetir
-    valores_validos = {"Compra", "Venda"} 
+    valores_validos = {"Compra", "Venda"}
     valores_invalidos = set(valores_encontrados) - valores_validos
 
     if valores_invalidos:
-        print(f"Erro: valores inválidos encontrados em Tipo_Ordem: {valores_invalidos}")
-        return False
-    
-    return True
+        return [f"valores inválidos encontrados em Tipo_Ordem: {valores_invalidos}"]
 
-    
+    return []
+
+
+def limpar_operacoes(df):
+    """Remove operações sem Preco/Quantidade e calcula o Valor_total.
+    Devolve (df_limpo, linhas_removidas)."""
+    total_antes = len(df)
+    df = df.dropna(subset=["Preco", "Quantidade"])
+    linhas_removidas = total_antes - len(df)
+    df["Valor_total"] = df["Quantidade"] * df["Preco"]
+    return df, linhas_removidas
 
 
 def menu():
@@ -88,7 +91,15 @@ def menu():
             print("Opção inválida. Digite um número entre 0 e 12.")
 
 
-def gerar_insights(opcao, carteira, dfsql,metricas,alpha,retorno_total_carteira,retorno_benchmark,df_ibov,df_precos,df_operacoes):
+def gerar_insights(opcao, dados):
+    carteira = dados["carteira"]
+    metricas = dados["metricas"]
+    df_precos = dados["df_precos"]
+    df_operacoes = dados["df_operacoes"]
+    df_ibov = dados["df_ibov"]
+    retorno_total_carteira = dados["retorno_total_carteira"]
+    retorno_benchmark = dados["retorno_benchmark"]
+    alpha = dados["alpha"]
 
     print("-" * 30)
 
@@ -97,16 +108,13 @@ def gerar_insights(opcao, carteira, dfsql,metricas,alpha,retorno_total_carteira,
         return
 
     if opcao == "1":
-        total_investido = carteira['Total_investido'].sum()
-        valor_atual = carteira['Valor_atual'].sum()
-        lucro = carteira['Lucro_prejuizo'].sum()
-        retorno_total = ((valor_atual - total_investido) / total_investido) * 100
+        resumo = calcular_resumo(carteira)
 
-        print(f"Total investido: R$ {total_investido:.2f}")
-        print(f"Valor atual:     R$ {valor_atual:.2f}")
-        print(f"Lucro/prejuízo:  R$ {lucro:.2f}")
-        print(f"Retorno total:   {retorno_total:.2f}%")
-        print(f"Ativos:          {len(carteira)}")
+        print(f"Total investido: R$ {resumo['total_investido']:.2f}")
+        print(f"Valor atual:     R$ {resumo['valor_atual']:.2f}")
+        print(f"Lucro/prejuízo:  R$ {resumo['lucro']:.2f}")
+        print(f"Retorno total:   {resumo['retorno_total']:.2f}%")
+        print(f"Ativos:          {resumo['qtd_ativos']}")
 
 
     elif opcao == "2":
@@ -127,9 +135,9 @@ def gerar_insights(opcao, carteira, dfsql,metricas,alpha,retorno_total_carteira,
         print(metricas["volatilidade"].to_string())
 
     elif opcao == "8":
-        recomendacoes = gerar_recomendacoes(dfsql)
-        for linha in recomendacoes:
-            print(linha)
+        recomendacoes = gerar_recomendacoes(df_precos)
+        for _, linha in recomendacoes.iterrows():
+            print(f"{linha['Ativo']}: variacao de {linha['Variacao']:.2f}% — Recomendacao: {linha['Recomendacao']}")
 
     elif opcao == "9":
             print("\nCARTEIRA CALCULADA:")
@@ -140,6 +148,11 @@ def gerar_insights(opcao, carteira, dfsql,metricas,alpha,retorno_total_carteira,
         print("\n--- BENCHMARK VS IBOVESPA ---")
 
         print(f"Retorno carteira: {retorno_total_carteira:.2f}%")
+
+        if alpha is None:
+            print("IBOVESPA indisponível, benchmark não calculado. Tente atualizar os preços (Opção 7).")
+            return
+
         print(f"Retorno IBOV:     {retorno_benchmark:.2f}%")
         print(f"Alpha:            {alpha:.2f} p.p.")
 
@@ -149,7 +162,7 @@ def gerar_insights(opcao, carteira, dfsql,metricas,alpha,retorno_total_carteira,
             resultado = "Sua carteira EMPATOU com o índice"
         else:
             resultado = "Sua carteira ficou INFERIOR ao índice"
-        
+
         print(f"Resultado: {resultado}")
 
     elif opcao == "11":
@@ -159,38 +172,66 @@ def gerar_insights(opcao, carteira, dfsql,metricas,alpha,retorno_total_carteira,
             else:
                 df_historico, df_ibov_norm = normalizar(df_precos, df_operacoes, df_ibov)
                 if df_historico is not None:
-                    plotar_grafico(df_historico, df_ibov_norm)
+                    fig = plotar_grafico(df_historico, df_ibov_norm)
+                    fig.savefig("carteira_vs_ibov.png")
+                    plt.close(fig)
+                    print("Gráfico salvo: carteira_vs_ibov.png")
+                else:
+                    print("Não foi possível gerar o gráfico.")
 
     elif opcao == "12": 
             if carteira is None:
                 print("Erro: Nenhuma carteira processada para gerar o relatório.")
             else:
-                gerar_relatorio(carteira, retorno_total_carteira, retorno_benchmark, alpha)
+                nome_arquivo = gerar_relatorio(carteira, retorno_total_carteira, retorno_benchmark, alpha)
+                print(f"Relatório salvo: {nome_arquivo}")
                 print("Relatório gerado com sucesso!")
-        
-   
+
+
+def preparar_dados():
+    """Busca tudo no banco e na API e devolve os dados prontos (não imprime nada)."""
+    df_operacoes = buscar_operacoes()
+    df_precos = buscar_precos_mercado()
+
+    data_inicial = df_operacoes["Data"].min()
+    data_final = datetime.now().strftime("%Y-%m-%d")
+    df_ibov = buscar_ibov(data_inicial, data_final)
+
+    metricas = calcular_metricas_mercado(df_precos)
+    carteira, avisos = calcular_carteira(df_operacoes, metricas["preco_atual"].to_dict())
+    retorno_total_carteira, retorno_benchmark, alpha = calcular_retornos(carteira, df_ibov)
+
+    if df_ibov is None:
+        avisos.append("IBOVESPA indisponível, benchmark não calculado.")
+
+    return {
+        "df_operacoes": df_operacoes,
+        "df_precos": df_precos,
+        "df_ibov": df_ibov,
+        "metricas": metricas,
+        "carteira": carteira,
+        "avisos": avisos,
+        "retorno_total_carteira": retorno_total_carteira,
+        "retorno_benchmark": retorno_benchmark,
+        "alpha": alpha,
+    }
+
+
 def main():
     criar_banco()
-
-    df_operacoes = None
-    df_ibov = None
-    df_precos = None
-    carteira = None
-    retorno_total_carteira = 0.0
-    retorno_benchmark = 0.0
-    alpha = 0.0
 
     if operacoes_vazias():
         df = carregar_dados()
         if df is not None:
             
-            if not validar_colunas(df):
+            erros = validar_colunas(df)
+            if erros:
+                for erro in erros:
+                    print(f"Erro: {erro}")
                 print("Corrija o CSV e tente novamente.")
                 return
             
-            total_antes = len(df)
-            df = df.dropna(subset=["Preco", "Quantidade"])
-            linhas_removidas = total_antes - len(df)
+            df, linhas_removidas = limpar_operacoes(df)
 
             if df.empty:
                 print("Erro: nenhuma operação válida encontrada após remover dados inválidos.")
@@ -198,17 +239,11 @@ def main():
             elif linhas_removidas > 0:
                 print(f"Aviso: foram descartadas {linhas_removidas} operações com dados inválidos.")
 
-            df["Valor_total"] = df["Quantidade"] * df["Preco"]
             salvar_operacoes(df)
                 
         else:   
             print("Não foi possível carregar o arquivo. Encerrando.")
             return
-        
-        if not operacoes_vazias():
-            df_operacoes = buscar_operacoes()
-            dfsql = buscar_precos_mercado()
-            df_precos = dfsql
 
     df_operacoes = buscar_operacoes()   
 
@@ -217,15 +252,9 @@ def main():
         sleep(1)
         atualizar_precos(df_operacoes["Ativo"].unique())
 
-    df_operacoes = buscar_operacoes()
-    data_inicial = df_operacoes["Data"].min()
-    data_final = datetime.now().strftime("%Y-%m-%d")
-    dfsql = buscar_precos_mercado()
-    df_precos = dfsql
-    df_ibov = buscar_ibov(data_inicial, data_final)
-    metricas = calcular_metricas_mercado(dfsql)
-    carteira = calcular_carteira(df_operacoes, metricas["preco_atual"].to_dict())
-    retorno_total_carteira, retorno_benchmark, alpha = calcular_retornos(carteira, df_ibov)
+    dados = preparar_dados()
+    for aviso in dados["avisos"]:
+        print(f"Aviso: {aviso}")
 
     while True:
         opcao = menu()
@@ -249,23 +278,21 @@ def main():
 
             df_operacoes = buscar_operacoes()
             atualizar_precos(df_operacoes["Ativo"].unique())
-    
-            data_inicial = df_operacoes["Data"].min()
-            data_final = datetime.now().strftime("%Y-%m-%d")
-            df_ibov = buscar_ibov(data_inicial, data_final) 
 
-            dfsql = buscar_precos_mercado()
-            df_precos = dfsql
-            metricas = calcular_metricas_mercado(dfsql)
-            carteira = calcular_carteira(df_operacoes, metricas["preco_atual"].to_dict())
-            
-
-            retorno_total_carteira, retorno_benchmark, alpha = calcular_retornos(carteira, df_ibov)
+            dados = preparar_dados()
+            for aviso in dados["avisos"]:
+                print(f"Aviso: {aviso}")
 
             print("Preços e benchmark atualizados com sucesso!")
 
         else:
-            gerar_insights(opcao, carteira, dfsql, metricas, alpha, retorno_total_carteira, retorno_benchmark,df_ibov,df_precos,df_operacoes)
+            gerar_insights(opcao, dados)
 
 
-main()
+if __name__ == "__main__":
+    print()
+    print("=" * 50)
+    print(f"{texto.center(50)}")
+    print("=" * 50)
+    print()
+    main()

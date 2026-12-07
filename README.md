@@ -1,6 +1,6 @@
 ## 📊 B3 Radar
 
-Sistema em Python que lê uma carteira com operações pessoais de ações via CSV, salva em um banco de dados SQLite, busca preços reais via API da yfinance, calcula a posição atual da carteira e compara o desempenho do usuário com o IBOVESPA e gera uma saída no terminal, com relatório exportável.
+Sistema em Python que lê uma carteira com operações pessoais de ações via CSV, salva em um banco de dados SQLite, busca preços reais via API da yfinance, calcula a posição atual da carteira e compara o desempenho do usuário com o IBOVESPA e exibe o resultado no terminal ou numa interface web (Streamlit), com relatório exportável.
 
 ## RESUMO 
 
@@ -23,11 +23,11 @@ Este projeto inclui:
 - Benchmark com IBOV
 - Gráfico simples
 - Relatório exportável
+- Interface web com Streamlit
 - README final
 
 Este projeto não inclui:
 
-- Interface web
 - Login
 - Integração automática com corretoras
 - Cálculo de imposto de renda
@@ -40,12 +40,14 @@ Este projeto não inclui:
 ```text
 B3-Radar/
 │
-├── main.py                  # controla o fluxo do programa
+├── main.py                  # versão de terminal (menu) e carregamento dos dados
+├── app.py                   # versão web em Streamlit
 ├── database.py              # funções relacionadas ao SQLite
 ├── analise.py               # funções de cálculo com Pandas
 ├── yfinance_api.py          # integração com a API do Yahoo Finance
 ├── vendas_acoes_maior.csv   # exemplo de arquivo de operações pessoais
 ├── mercado.db               # banco SQLite local gerado pelo projeto
+├── requirements.txt         # dependências do projeto
 ├── README.md                # documentação do projeto
 ├── .gitignore               # arquivos ignorados pelo Git
 └── LICENSE                  # licença do projeto
@@ -91,8 +93,24 @@ O menu permanece ativo até o usuário escolher sair.
 [6] Consultar ativo específico
 [7] Atualizar preços via API
 [8] Recomendações automáticas
+[9] Ver carteira completa
+[10] Benchmark vs IBOVESPA
+[11] Gráfico opção [10]
+[12] Gerar Relatório
 [0] Sair
 ```
+
+### 📌 Interface Web (Streamlit)
+
+As mesmas análises do terminal, numa página web:
+
+- Importação do CSV pelo navegador, com validação antes de salvar
+- Resumo da carteira (total investido, valor atual, lucro/prejuízo)
+- Abas: Carteira, Benchmark (com gráfico), Ativos (volatilidade e recomendações), Consultar ativo e Relatório (download em .txt)
+- Botão para atualizar preços e IBOVESPA via API
+- Se o IBOVESPA estiver indisponível, o restante continua funcionando e o benchmark aparece como indisponível
+
+A interface só cuida da exibição: toda a regra de negócio vem dos mesmos módulos usados no terminal.
 
 ### 📌 Métricas e Análises
 - Preço atual e variação percentual por ativo
@@ -106,19 +124,22 @@ O menu permanece ativo até o usuário escolher sair.
 - **Pandas** — processamento e cálculo de métricas
 - **SQLite3** — persistência de dados local
 - **yfinance** — preços reais da B3 via Yahoo Finance
+- **Matplotlib** — gráfico Carteira vs IBOVESPA
+- **Streamlit** — interface web
 - **SQL** — CREATE TABLE, INSERT, SELECT, WHERE
 
 ## 💻 Como Executar
 
-1. Instale as dependências: 
+1. Instale as dependências:
 
-- pip install pandas yfinance
+- pip install -r requirements.txt
 
-2. Execute o programa:
+2. Escolha como usar:
 
-- python main.py
+- Terminal: python main.py
+- Web: streamlit run app.py (abre no navegador)
 
-3. Na primeira execução informe seu arquivo CSV de operações quando solicitado
+3. Na primeira execução informe seu arquivo CSV de operações (no terminal pelo nome do arquivo, na web pelo upload)
 
 ## 🔮 Próximos Passos
 
@@ -129,12 +150,13 @@ O menu permanece ativo até o usuário escolher sair.
 - Benchmark da carteira contra o IBOVESPA ← já feito
 - Gráfico de evolução com matplotlib ← já feito
 - Exportar relatório em .txt ← já feito
+- Interface web com Streamlit ← já feito
 
 ## 🚧 Status
 
 - Projeto em desenvolvimento ativo.
 
-- Stack atual: Python | Pandas | SQLite | yfinance
+- Stack atual: Python | Pandas | SQLite | yfinance | Matplotlib | Streamlit
 
 ## 📌 Observações
 
@@ -149,4 +171,3 @@ O propósito inicial foi e é evoluir ainda mais para solucionar problemas de ec
 ## 👨‍💻 Autor
 
 - Pedro Augusto Silva Santos
-

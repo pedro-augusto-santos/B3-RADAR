@@ -47,8 +47,13 @@ def atualizar_precos(ativos):
 
 def buscar_ibov(data_inicial, data_final):
     ticker = "^BVSP"
-    ibov = yf.Ticker(ticker)
-    historico = ibov.history(start=data_inicial, end=data_final)
+
+    try:
+        ibov = yf.Ticker(ticker)
+        historico = ibov.history(start=data_inicial, end=data_final)
+    except Exception as e:
+        print(f"{ticker}: erro ao consultar a API ({e}).")
+        return None
 
     if historico.empty:
         print(f"{ticker}: nao encontrado na API.")

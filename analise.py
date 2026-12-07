@@ -1,5 +1,4 @@
 import pandas as pd
-from yfinance_api import buscar_ibov
 import matplotlib.pyplot as plt
 from datetime import datetime
 
@@ -32,11 +31,13 @@ def gerar_recomendacoes(df):
         else:
             recomendacao = "Neutro"
 
-        recomendacoes.append(
-            f"{ativo}: variacao de {variacao:.2f}% — Recomendacao: {recomendacao}"
-        )
+        recomendacoes.append({
+            "Ativo": ativo,
+            "Variacao": round(variacao, 2),
+            "Recomendacao": recomendacao,
+        })
 
-    return recomendacoes
+    return pd.DataFrame(recomendacoes, columns=["Ativo", "Variacao", "Recomendacao"])
 
 
 def calcular_metricas_mercado(df):
@@ -59,10 +60,12 @@ def calcular_metricas_mercado(df):
         "variacao": variacao,
     }
 
+
 def calcular_carteira(df_operacoes, precos_atuais):
     posicoes = calcular_posicoes(df_operacoes)
 
     resultados = []
+    avisos = []
 
     for ativo in posicoes:
         operacoes_ativo = df_operacoes[
@@ -95,9 +98,8 @@ def calcular_carteira(df_operacoes, precos_atuais):
         p_atual = precos_atuais.get(ativo)
 
         if p_atual is None:
-            print(f"Aviso: {ativo} sem preço disponível, ignorando do cálculo.")
+            avisos.append(f"{ativo} sem preço disponível, ignorando do cálculo.")
             continue
-     
 
         pm = custo_total / quantidade
 
@@ -118,10 +120,9 @@ def calcular_carteira(df_operacoes, precos_atuais):
         })
     
     if not resultados:
-        print("Aviso: nenhuma posição aberta encontrada na carteira.")
+        avisos.append("nenhuma posição aberta encontrada na carteira.")
 
-
-    return pd.DataFrame(resultados)
+    return pd.DataFrame(resultados), avisos
 
 
 def calcular_retorno_benchmark(df_ibov):
@@ -133,6 +134,7 @@ def calcular_retorno_benchmark(df_ibov):
 
    return retorno_benchmark
 
+
 def calcular_retorno_carteira(carteira):
 
     total_investido = carteira['Total_investido'].sum()
@@ -142,18 +144,36 @@ def calcular_retorno_carteira(carteira):
 
     return retorno_total_carteira
 
+
+def calcular_resumo(carteira):
+    """Totais da carteira, usados na visão geral e no relatório."""
+    return {
+        "total_investido": carteira["Total_investido"].sum(),
+        "valor_atual": carteira["Valor_atual"].sum(),
+        "lucro": carteira["Lucro_prejuizo"].sum(),
+        "retorno_total": calcular_retorno_carteira(carteira),
+        "qtd_ativos": len(carteira),
+    }
+
+
 def calcular_alpha(retorno_total_carteira,retorno_benchmark):
 
     alpha = retorno_total_carteira - retorno_benchmark
 
     return alpha
 
+
 def calcular_retornos(carteira, df_ibov):
+    """Devolve (retorno_carteira, retorno_benchmark, alpha).
+    Sem IBOV disponível, benchmark e alpha voltam como None."""
     if carteira.empty:
-        print("Aviso: nenhuma posição aberta na carteira. Retornos zerados.")
         return 0.0, 0.0, 0.0
 
     retorno_total_carteira = calcular_retorno_carteira(carteira)
+
+    if df_ibov is None or df_ibov.empty:
+        return retorno_total_carteira, None, None
+
     retorno_benchmark = calcular_retorno_benchmark(df_ibov)
     alpha = calcular_alpha(retorno_total_carteira, retorno_benchmark)
     return retorno_total_carteira, retorno_benchmark, alpha
@@ -194,7 +214,6 @@ def normalizar(df_precos, df_operacoes, df_ibov):
     primeiros_valores = df_historico[df_historico["Valor_carteira"] > 0]
 
     if primeiros_valores.empty:
-        print("Não foi possível gerar o gráfico.")
         return None, None
 
     primeiro_valor = primeiros_valores["Valor_carteira"].iloc[0]
@@ -219,55 +238,68 @@ def normalizar(df_precos, df_operacoes, df_ibov):
 
     return df_historico, df_ibov
 
+
 def plotar_grafico(df_historico, df_ibov):
 
-    plt.figure(figsize=(12, 6))
-    plt.plot(df_historico["Data"], df_historico["Carteira_normalizada"], label="CARTEIRA")
-    plt.plot(df_ibov["Data"], df_ibov["IBOV_normalizado"], label="IBOVESPA")
+    fig, ax = plt.subplots(figsize=(12, 6))  
+    ax.plot(df_historico["Data"], df_historico["Carteira_normalizada"], label="CARTEIRA")
+    ax.plot(df_ibov["Data"], df_ibov["IBOV_normalizado"], label="IBOVESPA")
 
-    plt.title("Carteira vs IBOVESPA")
-    plt.legend()
-    plt.gca().xaxis.set_major_locator(plt.MaxNLocator(10))
-    plt.xticks(rotation=45, fontsize=8)
-    plt.tight_layout()
-    plt.savefig("carteira_vs_ibov.png")
-    plt.close()
+    ax.set_title("Carteira vs IBOVESPA")
+    ax.legend()
+    ax.xaxis.set_major_locator(plt.MaxNLocator(10))
+    ax.tick_params(axis="x", labelrotation=45, labelsize=8)
+    fig.tight_layout()
 
-    print("Gráfico salvo: carteira_vs_ibov.png")
+    return fig   # entrega a figura pronta pra quem chamou
+
+
+def formatar_reais(valor):
+    """Formata no padrão brasileiro: 1234.5 -> 'R$ 1.234,50'."""
+    return f"R$ {valor:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+
+
+def montar_relatorio(carteira, retorno_total_carteira, retorno_benchmark, alpha):
+    """Monta o texto do relatório e devolve como string (não salva nada)."""
+    resumo = calcular_resumo(carteira)
+    data = datetime.now().strftime("%d/%m/%Y")
+
+    linhas = [
+        "B3 RADAR — Relatório de Carteira",
+        f"Data: {data}",
+        "",
+        "--- RESUMO ---",
+        f"Total investido: {formatar_reais(resumo['total_investido'])}",
+        f"Valor atual:     {formatar_reais(resumo['valor_atual'])}",
+        f"Lucro/prejuízo:  {formatar_reais(resumo['lucro'])}",
+        f"Retorno total:   {retorno_total_carteira:.2f}%",
+        f"Ativos em carteira: {resumo['qtd_ativos']}",
+        "",
+        "--- CARTEIRA ---",
+        carteira.to_string(index=False),
+        "",
+        "--- BENCHMARK ---",
+        f"Retorno carteira: {retorno_total_carteira:.2f}%",
+    ]
+
+    if alpha is None:
+        linhas.append("IBOVESPA indisponível, benchmark não calculado.")
+    else:
+        linhas.append(f"Retorno IBOV:     {retorno_benchmark:.2f}%")
+        linhas.append(f"Alpha:            {alpha:.2f} p.p.")
+
+    linhas.append("")
+    linhas.append("Gráfico salvo em: carteira_vs_ibov.png")
+
+    return "\n".join(linhas) + "\n"
+
 
 def gerar_relatorio(carteira, retorno_total_carteira, retorno_benchmark, alpha):
-
-    data = datetime.now().strftime("%d/%m/%Y")
+    """Salva o relatório em .txt e devolve o nome do arquivo criado."""
     nome_arquivo = datetime.now().strftime("relatorio_%d%m%Y.txt")
-
-    total_investido = carteira["Total_investido"].sum()
-    valor_atual = carteira["Valor_atual"].sum()
-    lucro = carteira["Lucro_prejuizo"].sum()
-    quantidade_ativos = len(carteira)
+    texto = montar_relatorio(carteira, retorno_total_carteira, retorno_benchmark, alpha)
 
     with open(nome_arquivo, "w", encoding="utf-8") as arquivo:
+        arquivo.write(texto)
 
-        arquivo.write("B3 RADAR — Relatório de Carteira\n")
-        arquivo.write(f"Data: {data}\n\n")
-
-        arquivo.write("--- RESUMO ---\n")
-        arquivo.write(f"Total investido: R$ {total_investido:,.2f}\n".replace(",", "X").replace(".", ",").replace("X", "."))
-        arquivo.write(f"Valor atual:     R$ {valor_atual:,.2f}\n".replace(",", "X").replace(".", ",").replace("X", "."))
-        arquivo.write(f"Lucro/prejuízo:  R$ {lucro:,.2f}\n".replace(",", "X").replace(".", ",").replace("X", "."))
-        arquivo.write(f"Retorno total:   {retorno_total_carteira:.2f}%\n")
-        arquivo.write(f"Ativos em carteira: {quantidade_ativos}\n\n")
-
-        arquivo.write("--- CARTEIRA ---\n")
-        arquivo.write(carteira.to_string(index=False))
-        arquivo.write("\n\n")
-
-        arquivo.write("--- BENCHMARK ---\n")
-        arquivo.write(f"Retorno carteira: {retorno_total_carteira:.2f}%\n")
-        arquivo.write(f"Retorno IBOV:     {retorno_benchmark:.2f}%\n")
-        arquivo.write(f"Alpha:            {alpha:.2f} p.p.\n\n")
-
-        arquivo.write("Gráfico salvo em: carteira_vs_ibov.png\n")
-
-    print(f"Relatório salvo: {nome_arquivo}")
-
-
+    return nome_arquivo
